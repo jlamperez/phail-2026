@@ -8,6 +8,7 @@ Code of the final entry of the team `jlamperez` in the
 - Policy: [FLUX 3 Action DROID](https://huggingface.co/black-forest-labs/flux-3-action-droid) (`sd` variant, FP8 per row,
   1 flow step) with a LoRA fine-tuned on about 23,000 demonstrations.
 - Write-up (English and Spanish): <https://jlamperez.github.io/phail-2026/>. The source of the page is in `docs/`.
+- Dataset of my generated demos (14,363 episodes, LeRobot v3, CC BY-NC 4.0): <https://huggingface.co/datasets/jlamperez/phail-2026>
 
 ## Contents
 
