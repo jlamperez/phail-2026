@@ -7,7 +7,7 @@ Code of the final entry of the team `jlamperez` in the
   (`mix6`, LoRA checkpoint of 250,000 steps), platform Total 0.607.
 - Policy: [FLUX 3 Action DROID](https://huggingface.co/black-forest-labs/flux-3-action-droid) (`sd` variant, FP8 per row,
   1 flow step) with a LoRA fine-tuned on about 23,000 demonstrations.
-- Write-up: [WRITEUP.md](WRITEUP.md) (English), [WRITEUP.es.md](WRITEUP.es.md) (español).
+- Write-up (English and Spanish): <https://jlamperez.github.io/phail-2026/>. The source of the page is in `docs/`.
 
 ## Contents
 
