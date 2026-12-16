@@ -1,0 +1,179 @@
+diff --git a/src/lerobot/configs/default.py b/src/lerobot/configs/default.py
+index d767d01bc..01ea93941 100644
+--- a/src/lerobot/configs/default.py
++++ b/src/lerobot/configs/default.py
+@@ -42,6 +42,9 @@ class DatasetConfig:
+     episodes: list[int] | None = None
+     # Episode indices to drop (e.g. corrupt or heterogeneous ones). Applied on top of `episodes`.
+     exclude_episodes: list[int] | None = None
++    # Path of a .npy file with absolute frame indices that the training never uses as the start of a sample.
++    # The frames stay in the action chunks of the frames before them. Map-style datasets only.
++    exclude_frames: str | None = None
+     image_transforms: ImageTransformsConfig = field(default_factory=ImageTransformsConfig)
+     revision: str | None = None
+     use_imagenet_stats: bool = True
+diff --git a/src/lerobot/datasets/sampler.py b/src/lerobot/datasets/sampler.py
+index aee6ce46d..0ebca7e6b 100644
+--- a/src/lerobot/datasets/sampler.py
++++ b/src/lerobot/datasets/sampler.py
+@@ -54,6 +54,7 @@ class EpisodeAwareSampler:
+         shuffle: bool = False,
+         seed: int = 0,
+         absolute_to_relative_idx: dict[int, int] | None = None,
++        exclude_frames: np.ndarray | None = None,
+     ):
+         """
+         Args:
+@@ -64,6 +65,9 @@ class EpisodeAwareSampler:
+             drop_n_last_frames: Frames to drop from the end of each episode.
+             shuffle: Whether to shuffle the indices.
+             seed: Seed the permutation is derived from (together with the epoch).
++            exclude_frames: Absolute frame indices that are never the start of a sample. They stay in
++                the dataset, so the action chunks of earlier frames still contain them. With this
++                option the sampler keeps one index for each frame that it uses.
+         """
+         if drop_n_first_frames < 0:
+             raise ValueError(f"drop_n_first_frames must be >= 0, got {drop_n_first_frames}")
+@@ -104,6 +108,15 @@ class EpisodeAwareSampler:
+         self._starts = starts[used]
+         self._cum_lengths = np.cumsum(lengths[used])
+         self._num_frames = int(self._cum_lengths[-1])
++        self._frames = None
++        if exclude_frames is not None and len(exclude_frames):
++            frames = np.concatenate(
++                [np.arange(s, s + n) for s, n in zip(starts[used], lengths[used], strict=True)]
++            )
++            self._frames = frames[~np.isin(frames, np.asarray(exclude_frames, dtype=np.int64))]
++            if not len(self._frames):
++                raise ValueError("No valid frames remain after applying exclude_frames.")
++            self._num_frames = len(self._frames)
+         self.shuffle = shuffle
+         self.seed = seed
+         self._epoch = 0
+@@ -132,9 +145,12 @@ class EpisodeAwareSampler:
+         return torch.Generator().manual_seed(epoch_seed)
+ 
+     def _frame_index(self, position: int) -> int:
+-        episode = int(np.searchsorted(self._cum_lengths, position, side="right"))
+-        position_in_episode = position - (int(self._cum_lengths[episode - 1]) if episode > 0 else 0)
+-        absolute_idx = int(self._starts[episode]) + position_in_episode
++        if self._frames is not None:
++            absolute_idx = int(self._frames[position])
++        else:
++            episode = int(np.searchsorted(self._cum_lengths, position, side="right"))
++            position_in_episode = position - (int(self._cum_lengths[episode - 1]) if episode > 0 else 0)
++            absolute_idx = int(self._starts[episode]) + position_in_episode
+         if self._absolute_to_relative is not None:
+             return self._absolute_to_relative[absolute_idx]
+         return absolute_idx
+diff --git a/src/lerobot/policies/flux3/modeling_flux3.py b/src/lerobot/policies/flux3/modeling_flux3.py
+index 3ad644d27..cc6b94772 100644
+--- a/src/lerobot/policies/flux3/modeling_flux3.py
++++ b/src/lerobot/policies/flux3/modeling_flux3.py
+@@ -29,7 +29,9 @@ history and reconstruction of absolute commands when consecutive command deltas
+ 
+ from __future__ import annotations
+ 
++import os
+ import copy
++import hashlib
+ import logging
+ from collections import defaultdict, deque
+ from collections.abc import Callable, Iterator
+@@ -99,6 +101,10 @@ class FrozenComponents:
+ 
+     def _apply(self, fn) -> None:
+         for module in self.modules():
++            # HACK (PhysicalAICompetition): FLUX3_TEXT_ENCODER_CPU=1 keeps the text encoder on the CPU, so a LoRA
++            # run fits in 32 GB. `Flux3Policy._context` encodes the caption there and moves the context.
++            if module is self.text_encoder and os.environ.get("FLUX3_TEXT_ENCODER_CPU") == "1":
++                continue
+             module._apply(fn)
+ 
+ 
+@@ -397,15 +403,32 @@ class Flux3Policy(PreTrainedPolicy):
+ 
+     def _context(self, caption: str, device: torch.device) -> tuple[Tensor, Tensor]:
+         """Text context ``(1, L, ctx_dim)`` in the DiT dtype plus its position ids, cached per caption."""
++        # HACK (PhysicalAICompetition): with FLUX3_TEXT_ENCODER_CPU=1 the cache lives on the CPU (13 MB per
++        # caption, up to 4096 captions) and each step moves one context to `device`. With FLUX3_TEXT_CACHE_DIR, each
++        # context is also a file `<sha1 of the caption>.pt` there: read when it exists, written when it does not.
++        encoder_device = next(self.frozen.text_encoder.parameters()).device
+         hit = self._ctx_cache.get(caption)
+-        if hit is None or hit[0].device != device:
+-            if len(self._ctx_cache) > 256:
++        if hit is None or hit[0].device != encoder_device:
++            if len(self._ctx_cache) > (4096 if encoder_device.type == "cpu" else 256):
+                 self._ctx_cache.clear()
+-            ctx = text_context(
+-                self.frozen.text_encoder, caption, device, fixed_length=self.config.text_fixed_length
+-            )
+-            self._ctx_cache[caption] = (ctx.to(self.dtype_), packing.pack_text(ctx, VEC_DIM)["ctx_ids"])
+-        return self._ctx_cache[caption]
++            cache_dir = os.environ.get("FLUX3_TEXT_CACHE_DIR")
++            path = None
++            if cache_dir:
++                path = os.path.join(cache_dir, hashlib.sha1(caption.encode()).hexdigest() + ".pt")
++            if path is not None and os.path.exists(path):
++                saved = torch.load(path, map_location=encoder_device, weights_only=True)
++                self._ctx_cache[caption] = (saved["ctx"].to(self.dtype_), saved["ids"])
++            else:
++                ctx = text_context(
++                    self.frozen.text_encoder, caption, encoder_device, fixed_length=self.config.text_fixed_length
++                )
++                self._ctx_cache[caption] = (ctx.to(self.dtype_), packing.pack_text(ctx, VEC_DIM)["ctx_ids"])
++                if path is not None:
++                    ctx, ids = self._ctx_cache[caption]
++                    torch.save({"ctx": ctx.cpu(), "ids": ids.cpu(), "caption": caption}, path + ".tmp")
++                    os.replace(path + ".tmp", path)
++        ctx, ids = self._ctx_cache[caption]
++        return ctx.to(device), ids.to(device)
+ 
+     def _cast_inputs(self, kwargs: dict[str, Tensor]) -> dict[str, Tensor]:
+         """Streams, context and vector in the DiT dtype; timesteps stay fp32 (bf16 collapses t near 1); ids stay int."""
+diff --git a/src/lerobot/scripts/lerobot_train.py b/src/lerobot/scripts/lerobot_train.py
+index 0c1d2ce2b..7ee0d06f4 100644
+--- a/src/lerobot/scripts/lerobot_train.py
++++ b/src/lerobot/scripts/lerobot_train.py
+@@ -40,6 +40,7 @@ from typing import TYPE_CHECKING, Any
+ if TYPE_CHECKING:
+     from accelerate import Accelerator
+ 
++import numpy as np
+ import torch
+ from termcolor import colored
+ from torch.optim import Optimizer
+@@ -329,7 +330,10 @@ def make_dataloaders(
+             shuffle=True,
+             seed=cfg.seed if cfg.seed is not None else 0,
+             absolute_to_relative_idx=dataset.absolute_to_relative_idx,
++            exclude_frames=np.load(cfg.dataset.exclude_frames) if cfg.dataset.exclude_frames else None,
+         )
++        if is_main_process():
++            logging.info(f"train sampler: {len(sampler)} start frames")
+         if cfg.resume and step > 0:
+             # The resume offset depends on the (dp_world_size, batch_size) that produced `step`,
+             # so use the values recorded in the checkpoint (falling back to the current ones for
+diff --git a/tests/datasets/test_sampler.py b/tests/datasets/test_sampler.py
+index dbe2eb7f0..f815fb5e5 100644
+--- a/tests/datasets/test_sampler.py
++++ b/tests/datasets/test_sampler.py
+@@ -15,6 +15,7 @@
+ # limitations under the License.
+ import logging
+ 
++import numpy as np
+ import pytest
+ import torch
+ 
+@@ -232,3 +233,10 @@ def test_compute_sampler_state():
+         "epoch": 1,
+         "start_index": 100,
+     }
++
++
++def test_exclude_frames_are_never_a_sample_start():
++    sampler = EpisodeAwareSampler(
++        [0, 4, 7], [4, 7, 10], episode_indices_to_use=[0, 2], exclude_frames=np.array([1, 5, 8]), shuffle=True
++    )
++    assert sorted(sampler) == [0, 2, 3, 7, 9]

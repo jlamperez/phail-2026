@@ -1,0 +1,45 @@
+# phail-2026
+
+Code of the final entry of the team `jlamperez` in the
+[Physical AI Competition](https://competition.phail.ai) (PhAIL, Nebius × Positronic Robotics, 2026).
+
+- Final entry: image `jlamperez/phail@sha256:d531f4cbf272fe42666a9c334a95815334442bc7760b55491feed2e2a5642e79`
+  (`mix6`, LoRA checkpoint of 250,000 steps), platform Total 0.607.
+- Policy: [FLUX 3 Action DROID](https://huggingface.co/black-forest-labs/flux-3-action-droid) (`sd` variant, FP8 per row,
+  1 flow step) with a LoRA fine-tuned on about 23,000 demonstrations.
+- Write-up: [WRITEUP.md](WRITEUP.md) (English), [WRITEUP.es.md](WRITEUP.es.md) (español).
+
+## Contents
+
+| Path | What it is |
+|---|---|
+| `positronic/` | Submodule: [Positronic-Robotics/positronic](https://github.com/Positronic-Robotics/positronic) at `5ee8433` |
+| `patches/positronic.patch` | Our changes to positronic: the policy server of the image, the demo generators and the dataset converters |
+| `patches/lerobot.patch` | Our changes to [LeRobot](https://github.com/huggingface/lerobot) at `f6c0f192` for the LoRA training |
+| `pipeline/data/` | Data scripts: PhAIL episode converter, MolmoBot-Data download, RoboLab and Holodeck demo runs |
+| `pipeline/train/` | Dataset join (`mix5`, `mix6`), text cache, training on one H100 (Nebius), VM creation |
+| `pipeline/build/` | LoRA export, image build and submission |
+
+## Build the image
+
+```bash
+git clone --recursive https://github.com/jlamperez/phail-2026 && cd phail-2026
+git -C positronic apply ../patches/positronic.patch
+export B=$(pwd)/..        # the root folder that holds positronic, lerobot-flux, flux-action, finetune and models
+bash pipeline/build/ftsd_mix6_build.sh 250000
+```
+
+The build needs the LoRA checkpoint (`finetune/runs/sd_mix6_h100/checkpoints/250000`), the FLUX 3 Action weights and
+the base image `positro/flux3-action@sha256:fe404b9a…` (pinned in `docker/Dockerfile.serve-flux3-action-sd`).
+The scripts were written for one work tree; set `B`, `VM` and the other variables that each script names.
+
+## Licence
+
+The code of this repository is under the Apache License 2.0 ([LICENSE](LICENSE)), like positronic, LeRobot and
+flux-action. The FLUX 3 Action weights are under the FLUX Kommunity License v1.0 (non-commercial) and are not in this
+repository. The datasets are not in this repository. The PhAIL data has its own licence.
+
+## Thanks
+
+Thanks to Nebius and Positronic Robotics for the competition, and to Positronic for the credits that paid for the
+real-robot runs.

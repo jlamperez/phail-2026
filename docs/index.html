@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Better in sim, worse on the real robot · PhAIL 2026 · jlamperez</title>
+<meta name="description" content="A FLUX 3 Action LoRA for the Physical AI Competition: data, serving, the queue, and the gripper that would not close.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#111214;--surface-1:#191919;--line:#2c2f35;--grid:#26282d;--band:rgba(255,255,255,.035);--dot:#7d8490;
+--text-primary:#efefef;--text-secondary:#9ca2ad;--series-1:#338ced;--series-2:#e76624;--ok:#0aac23;--bad:#eb6263;
+--display:"Space Grotesk",Inter,system-ui,sans-serif;--body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+html[data-lang=en] .es,html[data-lang=es] .en{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text-primary);font:16px/1.65 var(--body);font-variant-numeric:tabular-nums}
+a{color:var(--series-1)}
+code{font:.88em ui-monospace,SFMono-Regular,Menlo,monospace;background:#22252a;padding:1px 5px;border-radius:4px}
+nav.top{position:sticky;top:0;z-index:10;display:flex;gap:18px;align-items:center;justify-content:space-between;padding:10px 24px;background:rgba(17,18,20,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);font-size:14px}
+nav.top .links{display:flex;gap:16px;flex-wrap:wrap}
+nav.top .links a{color:var(--text-secondary);text-decoration:none}nav.top .links a:hover{color:var(--text-primary)}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;background:none;color:var(--text-secondary);border:0;padding:4px 12px;cursor:pointer}
+.seg button.on,html[data-lang=en] [data-setlang=en],html[data-lang=es] [data-setlang=es]{background:var(--text-primary);color:var(--bg)}
+main{max-width:1040px;margin:0 auto;padding:0 24px 80px}
+.hero{padding:56px 0 24px}
+.kicker{font:600 12px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--series-2)}
+h1{font:600 clamp(32px,5vw,52px)/1.08 var(--display);letter-spacing:-.02em;margin:10px 0 14px;text-wrap:balance}
+h2{font:600 28px/1.2 var(--display);margin:72px 0 12px;letter-spacing:-.01em;text-wrap:balance}
+h3{font:600 18px var(--display);margin:28px 0 8px}
+.lede{font-size:19px;color:var(--text-secondary);max-width:70ch}
+p,li{max-width:72ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:28px 0}
+.stat{background:var(--surface-1);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.stat .v{font:600 38px/1.1 var(--display)}.stat .k{color:var(--text-secondary);font-size:13px;margin-top:4px}
+.stat .v.m5{color:var(--series-1)}.stat .v.m6{color:var(--series-2)}
+video{width:100%;border-radius:12px;background:#000;display:block}
+.cap{color:var(--text-secondary);font-size:13px;margin-top:6px}
+.tldr{background:var(--surface-1);border:1px solid var(--line);border-left:4px solid var(--series-2);border-radius:12px;padding:16px 22px;margin:28px 0}
+.tldr ul{margin:6px 0;padding-left:20px}
+.card{background:var(--surface-1);border:1px solid var(--line);border-radius:12px;padding:18px;margin:18px 0}
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+svg text{fill:var(--text-secondary);font:11px var(--body)}svg .direct{fill:var(--text-primary);font-size:12px;font-weight:500}svg .band-label{fill:var(--text-secondary);font-size:11px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--text-secondary);margin-bottom:8px}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:4px;margin-right:6px;border-radius:2px}
+.legend i.dot{width:10px;height:10px;border-radius:50%;vertical-align:0}
+details{margin-top:10px;font-size:13px}details summary{cursor:pointer;color:var(--text-secondary)}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--text-secondary);font-weight:500}
+td.n,th.n{text-align:right}
+.tablewrap{overflow-x:auto;max-height:420px;overflow-y:auto}
+.mini-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+figure.mini{margin:0;background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:10px}
+figure.mini.hot{border-color:var(--series-2)}figure.mini figcaption{font-size:13px;color:var(--text-secondary);text-align:center}
+select{font:inherit;font-size:14px;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.filters button{font:inherit;font-size:13px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-1);color:var(--text-primary);cursor:pointer}
+.filters button.on{background:var(--text-primary);color:var(--bg)}
+.player{display:grid;grid-template-columns:1fr;gap:12px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:12px}
+.ep{position:relative;text-align:left;font:inherit;font-size:13px;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--line);border-left:4px solid var(--series-1);border-radius:8px;padding:8px 10px 8px 34px;cursor:pointer;display:flex;flex-direction:column;gap:1px}
+.ep.mix6{border-left-color:var(--series-2)}.ep.on{outline:2px solid var(--text-primary)}
+.ep .badge{position:absolute;left:9px;top:8px;font-weight:600}.ep.success .badge{color:var(--ok)}.ep.fail .badge{color:var(--bad)}.ep.unscored .badge{color:var(--text-secondary)}
+.ep .m{color:var(--text-secondary);font-size:12px}.ep .d{color:var(--text-secondary);font-size:12px}
+.diagram{width:100%;height:auto}
+.note{color:var(--text-secondary);font-size:14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+#tip{position:fixed;z-index:30;pointer-events:none;background:var(--text-primary);color:var(--bg);font-size:12px;line-height:1.45;padding:7px 9px;border-radius:6px;max-width:300px}
+#tip code{background:none;padding:0;color:inherit}
+footer{border-top:1px solid var(--line);margin-top:80px;padding-top:24px;color:var(--text-secondary);font-size:14px}
+</style>
+</head>
+<body>
+<nav class="top">
+  <div class="links">
+    <a href="#tldr">TL;DR</a><a href="#path"><span class="en">Path</span><span class="es">Recorrido</span></a>
+    <a href="#serving"><span class="en">Serving</span><span class="es">Servidor</span></a><a href="#queue"><span class="en">Queue</span><span class="es">Cola</span></a>
+    <a href="#data"><span class="en">Data</span><span class="es">Datos</span></a><a href="#robot"><span class="en">Real robot</span><span class="es">Robot real</span></a>
+    <a href="#gripper"><span class="en">Gripper</span><span class="es">Pinza</span></a><a href="#lessons"><span class="en">Lessons</span><span class="es">Lecciones</span></a>
+    <a href="https://github.com/jlamperez/phail-2026">Code</a>
+  </div>
+  <div class="seg"><button data-setlang="en">EN</button><button data-setlang="es">ES</button></div>
+</nav>
+<main>
+<header class="hero">
+  <div class="kicker">Physical AI Competition 2026 · Nebius × Positronic Robotics · team jlamperez</div>
+  <h1><span class="en">Better in simulation, worse on the real robot: the gripper that would not close</span><span class="es">Mejor en simulación, peor en el robot real: la pinza que no cerraba</span></h1>
+  <p class="lede"><span class="en">One person, one GPU slice, a LoRA on FLUX 3 Action and 23,000 demonstrations. In my own runs on the real Franka, my best model in simulation grasped less often than an earlier one: 3 of 14 against 8 of 16. The official real-robot evaluation has not happened yet. This page is how I got there, and my best explanation: 300 real episodes with a gripper action that was not binary.</span><span class="es">Una persona, un trozo de GPU, un LoRA sobre FLUX 3 Action y 23.000 demostraciones. En mis propias pruebas en el Franka real, mi mejor modelo en simulación agarró menos que uno anterior: 3 de 14 frente a 8 de 16. La evaluación oficial en el robot real todavía no se ha hecho. Esta página cuenta cómo llegué ahí, y mi mejor explicación: 300 episodios reales con una acción de pinza que no era binaria.</span></p>
+  <div class="stats">
+    <div class="stat"><div class="v">0.607</div><div class="k"><span class="en">platform Total of the final entry (<code>mix6</code>, 250k steps)</span><span class="es">Total en la plataforma de la entrada final (<code>mix6</code>, 250k pasos)</span></div></div>
+    <div class="stat"><div class="v m5">8 / 16</div><div class="k"><span class="en">real-robot successes, <code>mix5</code> 100k</span><span class="es">aciertos en el robot real, <code>mix5</code> 100k</span></div></div>
+    <div class="stat"><div class="v m6">3 / 14</div><div class="k"><span class="en">real-robot successes, <code>mix6</code> 250k</span><span class="es">aciertos en el robot real, <code>mix6</code> 250k</span></div></div>
+    <div class="stat"><div class="v m6">≈ 0.8</div><div class="k"><span class="en">maximum gripper action in the PhAIL episodes (the rest of the data: 1.0)</span><span class="es">acción máxima de la pinza en los episodios de PhAIL (el resto de datos: 1,0)</span></div></div>
+  </div>
+  <video src="assets/video/hero.mp4" poster="assets/hero.jpg" autoplay muted loop playsinline></video>
+  <div class="cap"><span class="en"><code>move-bottle-right</code> on the real Franka, 1.5× speed. Top: <code>mix5</code> 100k grasps and moves the bottle. Bottom: <code>mix6</code> 250k goes to the bottle and stays above it. The two scenes are different random setups of the same task.</span><span class="es"><code>move-bottle-right</code> en el Franka real, a 1,5×. Arriba: <code>mix5</code> 100k coge y mueve la botella. Abajo: <code>mix6</code> 250k va a la botella y se queda encima. Las dos escenas son montajes aleatorios distintos de la misma tarea.</span></div>
+</header>
+
+<section class="tldr" id="tldr">
+  <strong>TL;DR</strong>
+  <ul class="en">
+    <li><b>Policy:</b> FLUX 3 Action DROID (<code>sd</code> variant, FP8 per row, 1 flow step) with a LoRA, a training-free RTC "hold", served on a 24 GB GPU slice. Final entry <b>0.607</b>.</li>
+    <li><b>Data:</b> six data mixes, from 6,312 to 23,415 episodes: my own MolmoSpaces lab and RoboLab-table demos, Holodeck scenes, MolmoBot-Data and 300 PhAIL episodes. One H100 saw less than 10 % of the frames of the last mix.</li>
+    <li><b>The queue is part of the score:</b> one container serves all four parts of an evaluation. For the same model, more queued episodes give a lower Total (r = −0.76 for <code>mix6</code>). My 0.607 came from a run with no queued episode.</li>
+    <li><b>The real robot:</b> <code>mix6</code> commands the gripper to about 0.75 and hovers; <code>mix5</code> commands 1.0 and grasps. The cause is very probably the PhAIL episodes: their gripper action is the measured position (≈ 0.8 on an object), and they are the only data from the real rig.</li>
+    <li><b>Fix for next time:</b> make the gripper action of every source binary before the join. One line.</li>
+  </ul>
+  <ul class="es">
+    <li><b>Política:</b> FLUX 3 Action DROID (variante <code>sd</code>, FP8 por fila, 1 paso de flujo) con un LoRA y un "hold" RTC sin entrenamiento, servida en un trozo de GPU de 24 GB. Entrada final <b>0,607</b>.</li>
+    <li><b>Datos:</b> seis mezclas, de 6.312 a 23.415 episodios: demos propias de laboratorio en MolmoSpaces y de mesa RoboLab, escenas Holodeck, MolmoBot-Data y 300 episodios de PhAIL. Una H100 vio menos del 10 % de los frames de la última mezcla.</li>
+    <li><b>La cola es parte de la nota:</b> un solo contenedor atiende las cuatro partes de una evaluación. Con el mismo modelo, más episodios con cola dan menos Total (r = −0,76 en <code>mix6</code>). Mi 0,607 salió de una ejecución sin ningún episodio con cola.</li>
+    <li><b>El robot real:</b> <code>mix6</code> manda la pinza a ~0,75 y se queda encima; <code>mix5</code> manda 1,0 y agarra. La causa casi seguro son los episodios de PhAIL: su acción de pinza es la posición medida (≈ 0,8 sobre un objeto), y son los únicos datos del rig real.</li>
+    <li><b>Arreglo para la próxima:</b> binarizar la acción de la pinza de cada fuente antes de unirlas. Una línea.</li>
+  </ul>
+</section>
+
+<h2 id="path"><span class="en">The path: from π0.5 to FLUX 3 Action</span><span class="es">El recorrido: de π0.5 a FLUX 3 Action</span></h2>
+<p class="en">Stage 1 (Oct 29 – Nov 15) was MolmoSpaces only. π0.5 DROID scored 0.184 and MolmoAct2 about 0.29: it normalises the joints to the DROID 1–99 % range, so the base cannot turn more than about 17°. MolmoBot-DROID became the workhorse: 0.453, then 0.5625 with images, then 0.641 with RTC. The 0.641 was the best of four repeats of one image, whose mean was 0.612. That was my first lesson about noise: a repeat raises the best score by luck.</p>
+<p class="es">La fase 1 (29 oct – 15 nov) era solo MolmoSpaces. π0.5 DROID sacó 0,184 y MolmoAct2 unos 0,29: normaliza las articulaciones al rango 1–99 % de DROID, así que la base no gira más de unos 17°. MolmoBot-DROID fue el caballo de batalla: 0,453, luego 0,5625 con imágenes, luego 0,641 con RTC. Ese 0,641 era el mejor de cuatro repeticiones de una imagen cuya media era 0,612. Fue mi primera lección sobre el ruido: repetir sube la mejor nota por suerte.</p>
+<p class="en">Stage 2 added RoboLab, two lab scene sets and a real-robot final. MolmoBot kept 0.628 on MolmoSpaces but got 0.229 on RoboLab. The organisers' robot check decided it: FLUX 3 Action had 55.4 % on RoboLab and 7 of 7 on the real robot, against 18.4 % and 0 of 5 for my MolmoBot. From then on everything was FLUX.</p>
+<p class="es">La fase 2 añadió RoboLab, dos conjuntos de escenas de laboratorio y una final en robot real. MolmoBot mantenía 0,628 en MolmoSpaces pero sacaba 0,229 en RoboLab. La prueba de robot de los organizadores lo decidió: FLUX 3 Action tenía un 55,4 % en RoboLab y 7 de 7 en el robot real, frente a un 18,4 % y 0 de 5 de mi MolmoBot. A partir de ahí, todo fue FLUX.</p>
+<div class="card">
+  <div class="legend"><span><i class="dot" style="background:var(--dot)"></i><span class="en">one stage-2 submission</span><span class="es">un envío de la fase 2</span></span><span><i class="dot" style="background:var(--series-2)"></i><span class="en">final entry</span><span class="es">entrada final</span></span></div>
+  <div class="chart" id="chart-subs"></div>
+  <details><summary><span class="en">Show as table</span><span class="es">Ver como tabla</span></summary><div class="tablewrap" id="table-subs"></div></details>
+</div>
+<p class="note"><span class="en">Total = (successes in <code>molmo.stage_2</code>, <code>molmo.lab_v5</code>, <code>robolab.lab_v5</code> + 50 × <code>robolab.stage_2</code> score) / 210, computed from the platform results; it matches the board. The set changed to <code>sim_stage_2_v5</code> on Nov 26, so earlier stage-2 runs are not comparable and are not shown.</span><span class="es">Total = (aciertos en <code>molmo.stage_2</code>, <code>molmo.lab_v5</code>, <code>robolab.lab_v5</code> + 50 × nota de <code>robolab.stage_2</code>) / 210, calculado a partir de los resultados de la plataforma; coincide con la clasificación. El conjunto cambió a <code>sim_stage_2_v5</code> el 26 de noviembre, así que los envíos anteriores no son comparables y no aparecen.</span></p>
+
+<h2 id="serving"><span class="en">Serving: one quarter of a GPU, twelve robots</span><span class="es">El servidor: un cuarto de GPU, doce robots</span></h2>
+<p class="en">The platform gives each policy one MIG <code>1g.24gb</code> slice and runs up to 12 episodes against it at once. FLUX 3 Action has a ~7 B DiT that predicts chunks of 32 actions at 15 Hz (2.13 s). In BF16 the <code>gd</code> variant peaks near 33 GB, so I used the FP8-per-row variants (~19.5 GB) and kept the Qwen3-VL-4B text encoder on the GPU: on the CPU a new instruction took 4.6 s and one submission failed its latency budget.</p>
+<p class="es">La plataforma da a cada política un trozo MIG <code>1g.24gb</code> y lanza hasta 12 episodios contra él a la vez. FLUX 3 Action tiene un DiT de ~7 B que predice chunks de 32 acciones a 15 Hz (2,13 s). En BF16 la variante <code>gd</code> llega a ~33 GB, así que usé las variantes FP8 por fila (~19,5 GB) y dejé el codificador de texto Qwen3-VL-4B en la GPU: en CPU una instrucción nueva tardaba 4,6 s y un envío superó el límite de latencia.</p>
+<table>
+<tr><th><span class="en">Variant (local load test)</span><span class="es">Variante (prueba de carga local)</span></th><th class="n"><span class="en">1 session</span><span class="es">1 sesión</span></th><th class="n"><span class="en">12 sessions, a call each 2.13 s</span><span class="es">12 sesiones, una llamada cada 2,13 s</span></th><th class="n"><span class="en">12 sessions, a call each 1.0 s (RTC)</span><span class="es">12 sesiones, una llamada cada 1,0 s (RTC)</span></th></tr>
+<tr><td><code>gd-fp8r</code>, 4 <span class="en">steps</span><span class="es">pasos</span></td><td class="n">1.37 s</td><td class="n">14.2 s</td><td class="n">15.3 s</td></tr>
+<tr><td><code>gd-fp8r</code>, 2 <span class="en">steps</span><span class="es">pasos</span></td><td class="n">0.73 s</td><td class="n">6.5 s</td><td class="n">7.6 s</td></tr>
+<tr><td><b><code>sd-fp8r</code>, 1 <span class="en">step</span><span class="es">paso</span></b></td><td class="n">0.40 s</td><td class="n">2.5 s</td><td class="n">3.7 s</td></tr>
+</table>
+<p class="en">Only <code>sd</code> with one flow step fits twelve robots. On the platform and on the real rig one call of the final image takes about 300–310 ms. Below are two ways I tried to make it faster.</p>
+<p class="es">Solo <code>sd</code> con un paso de flujo da para doce robots. En la plataforma y en el rig real, una llamada de la imagen final tarda unos 300–310 ms. Abajo cuento dos formas con las que intenté hacerlo más rápido.</p>
+<h3><span class="en">NVFP4: an idea from Praxis-1</span><span class="es">NVFP4: una idea sacada de Praxis-1</span></h3>
+<p class="en">In late November Runway released Praxis-1, a 27.2 B mixture-of-experts DROID policy whose routed experts run in NVFP4 (4-bit floats, one FP8 scale per block of 16). Praxis itself did not fit: its weights are 23.5 GB before activations, and its own README says a 24 GB GPU is not enough. But the platform GPU is a Blackwell (sm120), which has FP4 tensor cores, and FLUX has no FP4 path. So I took the Praxis rounding recipe and FlashInfer's <code>mm_fp4</code> kernels and put them into the FLUX <code>sd</code> DiT: 318 block weights in FP4, the embedders and final layers left in FP8r, the FP4 operators wrapped as <code>torch.library</code> custom ops so that <code>torch.compile</code> can fuse around them.</p>
+<p class="es">A finales de noviembre Runway publicó Praxis-1, una política DROID de tipo mezcla de expertos con 27,2 B de parámetros, cuyos expertos van en NVFP4 (floats de 4 bits, una escala FP8 por cada bloque de 16). Praxis en sí no cabía: sus pesos ocupan 23,5 GB antes de las activaciones, y su propio README dice que una GPU de 24 GB no basta. Pero la GPU de la plataforma es Blackwell (sm120), que tiene tensor cores de FP4, y FLUX no tenía camino FP4. Así que tomé la receta de redondeo de Praxis y los kernels <code>mm_fp4</code> de FlashInfer y los metí en el DiT <code>sd</code> de FLUX: 318 pesos de los bloques en FP4, los embedders y las capas finales en FP8r, y los operadores FP4 envueltos como custom ops de <code>torch.library</code> para que <code>torch.compile</code> pueda fusionar a su alrededor.</p>
+<table>
+<tr><th></th><th class="n">FP8r</th><th class="n">NVFP4</th></tr>
+<tr><td><span class="en">DiT pass, RTX 5090</span><span class="es">Paso del DiT, RTX 5090</span></td><td class="n">93.5 ms</td><td class="n">58.3 ms</td></tr>
+<tr><td><span class="en">DiT pass, MIG <code>1g.24gb</code> slice</span><span class="es">Paso del DiT, trozo MIG <code>1g.24gb</code></span></td><td class="n">274.5 ms</td><td class="n">192.6 ms</td></tr>
+<tr><td><span class="en">Model time per call on the platform</span><span class="es">Tiempo de modelo por llamada en la plataforma</span></td><td class="n">297 ms</td><td class="n">250 ms</td></tr>
+<tr><td><span class="en">Action change vs. BF16 (in seed spreads, <code>sd</code>)</span><span class="es">Cambio de la acción frente a BF16 (en dispersiones de semilla, <code>sd</code>)</span></td><td class="n">0.49</td><td class="n">0.88</td></tr>
+<tr><td><span class="en">Platform Total, <code>mix3</code> 25k</span><span class="es">Total en la plataforma, <code>mix3</code> 25k</span></td><td class="n">0.538</td><td class="n">0.464</td></tr>
+</table>
+<p class="en">The kernels worked inside the MIG slice and the pass was 30 % faster, but the whole call only went from 297 to 250 ms and the queue did not get shorter. The score fell, from one submission each, so that is not proof of a quality loss; without quantization-aware training, as Praxis has, I did not want to bet the final entry on it. The same goes for 4 video latents instead of 8 (170 ms, Total 0.487). Neither shipped. The FP4 code is in the repository.</p>
+<p class="es">Los kernels funcionaron dentro del trozo MIG y el paso fue un 30 % más rápido, pero la llamada completa solo bajó de 297 a 250 ms y la cola no se acortó. La nota bajó, con un envío de cada, así que no prueba una pérdida de calidad; sin entrenamiento con cuantización, como el que tiene Praxis, no quise jugarme la entrada final con eso. Lo mismo pasó con 4 latentes de vídeo en vez de 8 (170 ms, Total 0,487). Ninguno se quedó. El código FP4 está en el repositorio.</p>
+<h3><span class="en">RTC "hold": no pause between chunks, no retraining</span><span class="es">RTC "hold": sin pausas entre chunks y sin reentrenar</span></h3>
+<p class="en">Without real-time chunking the arm waits at the end of each chunk for the next one. With <code>gd</code> on the v5 set it stood still 11–13 s between chunks and scored 0 on <code>molmo.stage_2</code>. The published checkpoints have no RTC prefix, so I wrote a training-free version: the client asks for the next chunk 1.0 s after the current one starts and sends the rest of its plan. In each flow step, the actions that the latency covers are held to the plan (weight 1), then blend linearly to the model's own prediction over 0.5 s. In stage 1 the same idea on MolmoBot gave about +6 episodes of 320 (0.612–0.622 against 0.594): small, but it removed the pauses. The cost is more calls per second, which feeds the queue below.</p>
+<p class="es">Sin "real-time chunking", el brazo espera al final de cada chunk a que llegue el siguiente. Con <code>gd</code> en el conjunto v5 se quedaba parado 11–13 s entre chunks y sacó 0 en <code>molmo.stage_2</code>. Los checkpoints publicados no traen prefijo RTC, así que escribí una versión sin entrenamiento: el cliente pide el siguiente chunk 1,0 s después de empezar el actual y le manda el resto de su plan. En cada paso de flujo, las acciones que cubre la latencia se fijan al plan (peso 1) y después pasan en mezcla lineal a la predicción del modelo durante 0,5 s. En la fase 1, la misma idea sobre MolmoBot daba unos +6 episodios de 320 (0,612–0,622 frente a 0,594): poco, pero quitaba las pausas. El precio es más llamadas por segundo, que alimentan la cola de la siguiente sección.</p>
+<div class="card">
+<svg class="diagram" viewBox="0 0 900 150" role="img" aria-label="RTC hold timeline">
+  <text x="0" y="30" class="direct">chunk n</text><rect x="90" y="16" width="560" height="22" rx="4" fill="var(--series-1)" opacity=".85"/>
+  <text x="0" y="82" class="direct">chunk n+1</text><rect x="353" y="68" width="547" height="22" rx="4" fill="var(--series-2)" opacity=".85"/>
+  <rect x="353" y="68" width="78" height="22" rx="4" fill="var(--text-primary)" opacity=".9"/><rect x="431" y="68" width="131" height="22" fill="url(#fade)"/>
+  <defs><linearGradient id="fade"><stop offset="0" stop-color="#efefef" stop-opacity=".9"/><stop offset="1" stop-color="#efefef" stop-opacity="0"/></linearGradient></defs>
+  <line x1="353" y1="8" x2="353" y2="100" stroke="var(--text-secondary)" stroke-dasharray="3 3"/>
+  <text x="353" y="118" text-anchor="middle"><tspan class="en">request at +1.0 s</tspan><tspan class="es">petición a +1,0 s</tspan></text>
+  <text x="392" y="140" text-anchor="middle"><tspan class="en">held to plan (latency)</tspan><tspan class="es">fijado al plan (latencia)</tspan></text>
+  <text x="497" y="118" text-anchor="middle"><tspan class="en">0.5 s blend</tspan><tspan class="es">mezcla 0,5 s</tspan></text>
+  <text x="650" y="56" text-anchor="middle">2.13 s</text>
+</svg>
+</div>
+
+<h2 id="queue"><span class="en">The queue is part of the score</span><span class="es">La cola es parte de la nota</span></h2>
+<p class="en">One policy container serves all four parts of an evaluation, and the parts overlap. When 20–26 <code>molmo.lab_v5</code> episodes run at once, the median wait for a call rises from 0 to about 2 s, while the model still takes ~300 ms. The organisers confirmed this is by design: the wait counts against the policy. I parsed the server log of 32 of my submissions (19,000 calls in the largest one) to see what it costs.</p>
+<p class="es">Un solo contenedor atiende las cuatro partes de una evaluación, y las partes se solapan. Cuando coinciden 20–26 episodios de <code>molmo.lab_v5</code>, la espera mediana de una llamada sube de 0 a unos 2 s, mientras el modelo sigue tardando ~300 ms. Los organizadores confirmaron que es así por diseño: la espera cuenta contra la política. Analicé el log del servidor de 32 de mis envíos (19.000 llamadas en el más grande) para ver lo que cuesta.</p>
+<div class="card">
+  <div class="filters"><button data-qt="worst" class="on"><span class="en">a bad run (Nov 29, Total 0.378)</span><span class="es">un envío malo (29 nov, Total 0,378)</span></button><button data-qt="final"><span class="en">the final entry (Dec 11, Total 0.607)</span><span class="es">la entrada final (11 dic, Total 0,607)</span></button></div>
+  <div class="legend"><span><i style="background:var(--series-1)"></i><span class="en">median wait per call (p50)</span><span class="es">espera mediana por llamada (p50)</span></span><span><i style="background:var(--series-2)"></i>p90</span></div>
+  <div class="chart" id="chart-qtime"></div>
+</div>
+<div class="card">
+  <div class="legend"><span><i class="dot" style="background:var(--dot)"></i><span class="en">one submission</span><span class="es">un envío</span></span><span><i class="dot" style="background:var(--series-2)"></i><span class="en">the same image sent twice (dashed pair)</span><span class="es">la misma imagen enviada dos veces (pareja discontinua)</span></span></div>
+  <div class="chart" id="chart-queue"></div>
+</div>
+<ul class="en">
+  <li>For the same model, more queued episodes give a lower Total: r = −0.57 for <code>mix5</code>, −0.60 for <code>mix3</code>, −0.76 for <code>mix6</code>.</li>
+  <li>When the same image ran twice, the higher score always had the quieter queue (3 of 3): 0.580 vs 0.541, 0.598 vs 0.535, 0.607 vs 0.583.</li>
+  <li>With a median wait of 1 s or more, the robot has no command for 64–74 % of the episode. Success drops by about 10 points in the MolmoSpaces parts; in the RoboLab parts there are too few such episodes to say.</li>
+  <li>So my 0.607 is partly luck: it came from a run with no queued episode. The standard deviation of one image over repeats was about 0.025.</li>
+  <li>The practical answer is speed. Every millisecond of model time is multiplied by the queue, so 1 flow step beat better-quality options that were slower.</li>
+</ul>
+<ul class="es">
+  <li>Con el mismo modelo, más episodios con cola dan menos Total: r = −0,57 en <code>mix5</code>, −0,60 en <code>mix3</code>, −0,76 en <code>mix6</code>.</li>
+  <li>Cuando la misma imagen corrió dos veces, la nota alta siempre tuvo la cola más tranquila (3 de 3): 0,580 frente a 0,541, 0,598 frente a 0,535, 0,607 frente a 0,583.</li>
+  <li>Con una espera mediana de 1 s o más, el robot pasa sin orden el 64–74 % del episodio. El acierto baja unos 10 puntos en las partes de MolmoSpaces; en las de RoboLab hay demasiado pocos episodios así para decirlo.</li>
+  <li>Así que mi 0,607 es en parte suerte: salió de una ejecución sin ningún episodio con cola. La desviación típica de una imagen entre repeticiones era de unos 0,025.</li>
+  <li>La respuesta práctica es la velocidad. Cada milisegundo del modelo se multiplica por la cola, así que 1 paso de flujo ganó a opciones de más calidad pero más lentas.</li>
+</ul>
+
+<h2 id="data"><span class="en">Data: six mixes, one H100</span><span class="es">Datos: seis mezclas, una H100</span></h2>
+<p class="en">Rules I kept: train split only, no evaluation episodes, held-out tasks (for PhAIL: the 10 real-check tasks plus 50 random ones), and task families with random objects, sides, receptacles and distractors instead of copies of evaluation tasks.</p>
+<p class="es">Reglas que mantuve: solo el split de entrenamiento, ningún episodio de evaluación, tareas reservadas (en PhAIL: las 10 tareas de la prueba real más 50 al azar), y familias de tareas con objetos, lados, recipientes y distractores aleatorios en lugar de copias de tareas de evaluación.</p>
+<table>
+<tr><th>Mix</th><th><span class="en">What it adds</span><span class="es">Qué añade</span></th><th class="n"><span class="en">Episodes</span><span class="es">Episodios</span></th><th class="n">Frames</th></tr>
+<tr><td><code>mix1</code></td><td><span class="en">3 of my own MolmoSpaces demo trees</span><span class="es">3 árboles de demos propias en MolmoSpaces</span></td><td class="n">6,312</td><td class="n">760,073</td></tr>
+<tr><td><code>mix2</code></td><td><span class="en">+ MolmoBot-Data (anchor, colour, pick)</span><span class="es">+ MolmoBot-Data (anchor, color, pick)</span></td><td class="n">10,103</td><td class="n">1,112,466</td></tr>
+<tr><td><code>mix3</code></td><td><span class="en">+ 3,299 generated lab-scene demos</span><span class="es">+ 3.299 demos generadas en escenas de laboratorio</span></td><td class="n">13,402</td><td class="n">1,784,581</td></tr>
+<tr><td><code>mix5</code></td><td><span class="en">+ more lab demos, "hard" pick / pick-and-place / next-to with a 2 s hold, more MolmoBot-Data blocks</span><span class="es">+ más demos de laboratorio, pick / pick-and-place / next-to "difíciles" con 2 s de espera, más bloques de MolmoBot-Data</span></td><td class="n">17,411</td><td class="n">2,466,875</td></tr>
+<tr><td><code>mix6</code></td><td><span class="en">+ RoboLab-table and lab demos with clutter, Holodeck "hard", 3,183 rare-object picks, <b>300 PhAIL episodes</b></span><span class="es">+ demos de mesa RoboLab y laboratorio con distractores, Holodeck "difícil", 3.183 picks de objetos raros, <b>300 episodios de PhAIL</b></span></td><td class="n">23,415</td><td class="n">3,366,603</td></tr>
+</table>
+<p class="en">The lab demos come from a scripted generator in MolmoSpaces (<code>generate_lab_demos.py</code>, ~3,700 lines); about two of three attempts succeed. I converted 308 of the 312 RoboLab objects into MolmoSpaces to build a RoboLab-like table with clutter. Every new batch went through a viewer page with one check box per demo, and I removed the ones I did not like by hand. The 300 PhAIL episodes (194 human, 106 FLUX-mimic) come from the public benchmark recordings, converted to the same format.</p>
+<p class="es">Las demos de laboratorio salen de un generador con guion en MolmoSpaces (<code>generate_lab_demos.py</code>, ~3.700 líneas); salen bien unos dos de cada tres intentos. Convertí 308 de los 312 objetos de RoboLab a MolmoSpaces para montar una mesa tipo RoboLab con distractores. Cada tanda nueva pasó por una página visor con una casilla por demo, y quité a mano las que no me convencían. Los 300 episodios de PhAIL (194 humanos y 106 de FLUX-mimic) vienen de las grabaciones públicas del benchmark, convertidas al mismo formato.</p>
+<h3><span class="en">Training: more data than compute</span><span class="es">Entrenamiento: más datos que cómputo</span></h3>
+<p class="en">LoRA rank 32 on the <code>sd</code> variant, lr 1e-4. The first mixes trained on a local RTX 5090 (mix3, 50k steps: 17.5 h); then a preemptible Nebius H100 with batch 2 × accumulation 4, chained <code>mix3</code> → <code>mix5</code> → <code>mix6</code>. One step is 2 samples. I counted it as 8 for a week: a wrong number that made me think the model had seen far more than it had. The final checkpoint saw about 300,000 samples of <code>mix6</code>, under 10 % of its frames. More checkpoints were not better: <code>mix6</code> 300k scored lower in local RoboLab, and 350k fell to 13 of 50 in the local bench.</p>
+<p class="es">LoRA de rango 32 sobre la variante <code>sd</code>, lr 1e-4. Las primeras mezclas se entrenaron en una RTX 5090 local (mix3, 50k pasos: 17,5 h); después en una H100 interrumpible de Nebius con lote 2 × acumulación 4, encadenando <code>mix3</code> → <code>mix5</code> → <code>mix6</code>. Un paso son 2 muestras. Durante una semana lo conté como 8: un número erróneo que me hizo creer que el modelo había visto mucho más de lo que había visto. El checkpoint final vio unas 300.000 muestras de <code>mix6</code>, menos del 10 % de sus frames. Más checkpoints no fueron mejores: <code>mix6</code> 300k sacó menos en RoboLab local, y 350k cayó a 13 de 50 en el banco local.</p>
+<h3><span class="en">Cost</span><span class="es">Coste</span></h3>
+<p class="en">All cloud use, from the Nebius usage page (Nov 16 – Dec 16). The H100 hours are the three training runs, <code>sd_mix3_h100</code>, <code>sd_mix5_h100</code> and <code>sd_mix6_h100</code>; the RTX PRO 6000 is the MIG <code>1g.24gb</code> slice where I measured NVFP4. The local RTX 5090 is not counted.</p>
+<p class="es">Todo el uso en la nube, según la página de uso de Nebius (16 nov – 16 dic). Las horas de H100 son los tres entrenamientos, <code>sd_mix3_h100</code>, <code>sd_mix5_h100</code> y <code>sd_mix6_h100</code>; la RTX PRO 6000 es el trozo MIG <code>1g.24gb</code> donde medí NVFP4. La RTX 5090 local no cuenta.</p>
+<table>
+<tr><th><span class="en">Product</span><span class="es">Producto</span></th><th><span class="en">Region</span><span class="es">Región</span></th><th class="n"><span class="en">Usage</span><span class="es">Uso</span></th><th class="n">USD</th></tr>
+<tr><td><span class="en">Preemptible H100 NVLink</span><span class="es">H100 NVLink interrumpible</span></td><td>eu-north1</td><td class="n">163.63 GPU-h</td><td class="n">251.42</td></tr>
+<tr><td><span class="en">Preemptible RTX PRO 6000</span><span class="es">RTX PRO 6000 interrumpible</span></td><td>eu-south1</td><td class="n">1.58 GPU-h</td><td class="n">1.42</td></tr>
+<tr><td><span class="en">Disk (network SSD)</span><span class="es">Disco (SSD de red)</span></td><td>eu-north1</td><td class="n">66,102 GiB-h</td><td class="n">6.43</td></tr>
+<tr><td><span class="en">Disk (network SSD)</span><span class="es">Disco (SSD de red)</span></td><td>eu-south1</td><td class="n">12,242 GiB-h</td><td class="n">1.19</td></tr>
+<tr><td><span class="en">Public IP address</span><span class="es">Dirección IP pública</span></td><td>—</td><td class="n">261 IP-h</td><td class="n">0.00</td></tr>
+<tr><td><span class="en">Subtotal</span><span class="es">Subtotal</span></td><td></td><td></td><td class="n">260.46</td></tr>
+<tr><td><span class="en">VAT</span><span class="es">IVA</span></td><td></td><td></td><td class="n">54.70</td></tr>
+<tr><td><b>Total</b></td><td></td><td></td><td class="n"><b>315.16</b></td></tr>
+<tr><td><span class="en">Nebius credits for hackathon participants</span><span class="es">Créditos de Nebius para participantes del hackathon</span></td><td></td><td></td><td class="n">−121.00</td></tr>
+<tr><td><b><span class="en">Paid by me</span><span class="es">Pagado por mí</span></b></td><td></td><td></td><td class="n"><b>194.16</b></td></tr>
+</table>
+<p class="en">The mean H100 price was 1.54 USD per GPU-hour before VAT. Spot prices went from 0.93 to 2.05 USD/h, and preemptions plus two faults in my own watch script cost about 4 h of training.</p>
+<p class="es">El precio medio de la H100 fue de 1,54 USD por hora de GPU sin IVA. El precio spot pasó de 0,93 a 2,05 USD/h, y las interrupciones más dos fallos de mi propio script de vigilancia costaron unas 4 h de entrenamiento.</p>
+
+<h2 id="robot"><span class="en">The real robot: 30 episodes</span><span class="es">El robot real: 30 episodios</span></h2>
+<p class="en">With the credits that Positronic gave each team, I ran four plans on the real Franka DROID rig: two with <code>mix5</code> 100k (my earlier image) and two with the final entry, <code>mix6</code> 250k, mostly on the same tasks. The platform randomises the distractors of each plan, and one episode per task is not a statistic, so read the table as evidence, not proof. Click an episode to play it (three cameras, real speed).</p>
+<p class="es">Con los créditos que Positronic dio a cada equipo, lancé cuatro planes en el Franka DROID real: dos con <code>mix5</code> 100k (mi imagen anterior) y dos con la entrada final, <code>mix6</code> 250k, casi siempre con las mismas tareas. La plataforma sortea los distractores de cada plan, y un episodio por tarea no es estadística, así que la tabla es un indicio, no una prueba. Pulsa un episodio para verlo (tres cámaras, velocidad real).</p>
+<div class="card">
+  <div class="filters"><button data-filter="all" class="on"><span class="en">all 30</span><span class="es">los 30</span></button><button data-filter="mix5">mix5 100k</button><button data-filter="mix6">mix6 250k</button></div>
+  <div class="player"><video id="player" controls playsinline preload="none" poster="assets/hero.jpg"></video><div class="cap" id="player-cap"><span class="en">Choose an episode below.</span><span class="es">Elige un episodio abajo.</span></div></div>
+  <div id="grid"></div>
+</div>
+<p class="note"><span class="en">Judged episodes: <code>mix5</code> 8 of 16, <code>mix6</code> 3 of 14. Fisher's exact test: p ≈ 0.14, so the difference alone is not significant. The arm moved in 56–88 % of the frames and one call took ~310 ms: the system worked; the behaviour changed.</span><span class="es">Episodios juzgados: <code>mix5</code> 8 de 16, <code>mix6</code> 3 de 14. Prueba exacta de Fisher: p ≈ 0,14, así que la diferencia sola no es significativa. El brazo se movió en el 56–88 % de los frames y una llamada tardó ~310 ms: el sistema funcionó; lo que cambió fue el comportamiento.</span></p>
+
+<h2 id="gripper"><span class="en">The gripper that would not close</span><span class="es">La pinza que no cerraba</span></h2>
+<p class="en">In the videos, <code>mix6</code> goes to the correct object, comes down to it, and stays there. In four failures the gripper came down 20–25 cm, as far as in the <code>mix5</code> successes, but stayed low for up to 65 % of the episode. The command to the gripper tells why.</p>
+<p class="es">En los vídeos, <code>mix6</code> va al objeto correcto, baja hasta él y se queda ahí. En cuatro fallos la pinza bajó 20–25 cm, lo mismo que en los aciertos de <code>mix5</code>, pero se quedó abajo hasta el 65 % del episodio. La orden que recibe la pinza explica por qué.</p>
+<div class="card">
+  <div class="filters"><label><span class="en">Task:</span><span class="es">Tarea:</span> <select id="grip-task"></select></label></div>
+  <div class="legend"><span><i style="background:var(--series-1)"></i>mix5 100k</span><span><i style="background:var(--series-2)"></i>mix6 250k</span><span><i style="background:var(--text-secondary)"></i><span class="en">0.5 = close threshold</span><span class="es">0,5 = umbral de cierre</span></span></div>
+  <div class="chart" id="chart-grip"></div>
+</div>
+<ul class="en">
+  <li><code>mix5</code> commands a full close (≈ 1.0) in 15 of 16 episodes and keeps it.</li>
+  <li><code>mix6</code> never commands a full close: 0.72–0.80 in most episodes. In five failures it crosses 0.5 up and down 9–26 times.</li>
+</ul>
+<ul class="es">
+  <li><code>mix5</code> manda cerrar del todo (≈ 1,0) en 15 de 16 episodios y lo mantiene.</li>
+  <li><code>mix6</code> nunca manda cerrar del todo: 0,72–0,80 en la mayoría de episodios. En cinco fallos cruza el 0,5 arriba y abajo entre 9 y 26 veces.</li>
+</ul>
+<p class="en">Then I looked at the gripper action of each data source, in the frames where the gripper closes:</p>
+<p class="es">Después miré la acción de la pinza de cada fuente de datos, en los frames en que la pinza cierra:</p>
+<div class="card">
+  <div class="mini-grid" id="chart-hist"></div>
+  <p class="note"><span class="en">Share of closing frames (action &gt; 0.2) by value. Every simulation and lab source is binary: all mass at 1.0. The two PhAIL sources spread from 0.3 to 0.9.</span><span class="es">Reparto de los frames de cierre (acción &gt; 0,2) por valor. Todas las fuentes de simulación y laboratorio son binarias: todo en 1,0. Las dos fuentes de PhAIL se reparten entre 0,3 y 0,9.</span></p>
+</div>
+<p class="en">In the PhAIL recordings the gripper value is the <b>measured position</b>, which stops near 0.8 when the fingers close on an object. I kept it as it was, because the platform gives the policy the robot's grip as it is — true for the <i>state</i>, wrong for the <i>action</i>. Those 300 episodes are only 3.7 % of the frames, but they are the only images from the real rig. My reading: the model learned "on real images, close to about 0.8". In simulation the images look like the binary sources, so it closes to 1.0 and the score went up; on the real robot it commands ~0.75, which does not grasp. I have not retrained to prove it. The 150k extra steps can also play a part.</p>
+<p class="es">En las grabaciones de PhAIL, el valor de la pinza es la <b>posición medida</b>, que se queda cerca de 0,8 cuando los dedos cierran sobre un objeto. Lo dejé tal cual, porque la plataforma da a la política la pinza del robot tal cual: cierto para el <i>estado</i>, erróneo para la <i>acción</i>. Esos 300 episodios son solo el 3,7 % de los frames, pero son las únicas imágenes del rig real. Mi lectura: el modelo aprendió "con imágenes reales, cierra hasta ~0,8". En simulación las imágenes se parecen a las fuentes binarias, así que cierra a 1,0 y la nota subió; en el robot real manda ~0,75, que no agarra. No he reentrenado para demostrarlo. Los 150k pasos extra también pueden contribuir.</p>
+
+<h2 id="lessons"><span class="en">Lessons</span><span class="es">Lecciones</span></h2>
+<ol class="en">
+  <li><b>Check every action dimension of every source before a join.</b> A histogram per source would have caught the gripper in one minute.</li>
+  <li><b>Test on the real robot early.</b> I ran the final entry on the rig after I chose it. A plan with a 150k checkpoint would have shown the trend in time.</li>
+  <li><b>Measure the noise before you trust a gain.</b> One image varied by ~0.025; the queue explains much of it. Compare by repeats, not by single runs.</li>
+  <li><b>Speed is score on a shared GPU.</b> Fewer flow steps and RTC mattered more than anything I trained.</li>
+  <li><b>With fixed compute, choose data, do not just add it.</b> One H100 saw under 10 % of <code>mix6</code>.</li>
+</ol>
+<ol class="es">
+  <li><b>Revisa cada dimensión de la acción de cada fuente antes de unirlas.</b> Un histograma por fuente habría detectado lo de la pinza en un minuto.</li>
+  <li><b>Prueba pronto en el robot real.</b> Probé la entrada final en el rig después de elegirla. Un plan con un checkpoint de 150k habría mostrado la tendencia a tiempo.</li>
+  <li><b>Mide el ruido antes de fiarte de una mejora.</b> Una imagen variaba ~0,025; la cola explica buena parte. Compara con repeticiones, no con un solo envío.</li>
+  <li><b>En una GPU compartida, la velocidad es nota.</b> Menos pasos de flujo y RTC importaron más que nada de lo que entrené.</li>
+  <li><b>Con cómputo fijo, elige los datos, no solo añadas más.</b> Una H100 vio menos del 10 % de <code>mix6</code>.</li>
+</ol>
+<h3><span class="en">Mistakes I paid for</span><span class="es">Errores que pagué</span></h3>
+<ul class="en">
+  <li>The text encoder on the CPU: one failed submission. A missing <code>session_purpose</code> field: three failed images.</li>
+  <li>Steps counted as 8 samples instead of 2, for a week.</li>
+  <li>Two faults in the H100 watch script (exit code 0 read as "done", <code>RemoveIPC</code> killing the data loaders): ~4 h of GPU.</li>
+  <li>The PhAIL gripper action, above.</li>
+</ul>
+<ul class="es">
+  <li>El codificador de texto en CPU: un envío fallido. Un campo <code>session_purpose</code> que faltaba: tres imágenes fallidas.</li>
+  <li>Pasos contados como 8 muestras en vez de 2, durante una semana.</li>
+  <li>Dos fallos en el script de vigilancia de la H100 (código de salida 0 leído como "terminado", <code>RemoveIPC</code> matando los cargadores de datos): ~4 h de GPU.</li>
+  <li>La acción de la pinza de PhAIL, arriba.</li>
+</ul>
+
+<h2 id="reproduce"><span class="en">Reproduce</span><span class="es">Reproducir</span></h2>
+<p class="en">Code under Apache-2.0: <a href="https://github.com/jlamperez/phail-2026">github.com/jlamperez/phail-2026</a> — positronic as a submodule plus a patch, the LeRobot patch for the LoRA, and the data, training and build scripts. The final image is <code>jlamperez/phail@sha256:d531f4cbf272…a5642e79</code> on top of <code>positro/flux3-action</code>. The FLUX 3 Action weights are under the FLUX Kommunity License (non-commercial) and are not redistributed; nor are the datasets. The demo generation was iterative and partly manual, so the scripts document it rather than rebuild <code>mix6</code> with one command.</p>
+<p class="es">Código con licencia Apache-2.0: <a href="https://github.com/jlamperez/phail-2026">github.com/jlamperez/phail-2026</a> — positronic como submódulo más un parche, el parche de LeRobot para el LoRA, y los scripts de datos, entrenamiento y build. La imagen final es <code>jlamperez/phail@sha256:d531f4cbf272…a5642e79</code> sobre <code>positro/flux3-action</code>. Los pesos de FLUX 3 Action tienen la FLUX Kommunity License (no comercial) y no se redistribuyen; los datasets tampoco. La generación de demos fue iterativa y en parte manual, así que los scripts la documentan, no reconstruyen <code>mix6</code> con un solo comando.</p>
+
+<footer>
+  <p class="en"><b>Thanks</b> to Nebius and Positronic Robotics for the competition, to Nebius for the 121 USD of GPU credits that paid for part of the training, and to Positronic for the credits that paid for the real-robot runs. The real-robot videos were recorded on Positronic's rig. Thanks also to Black Forest Labs (FLUX 3 Action), the Allen Institute for AI (MolmoSpaces, MolmoBot) and the RoboLab authors for open models and environments. I did this work with the help of Claude Code.</p>
+  <p class="es"><b>Gracias</b> a Nebius y Positronic Robotics por la competición, a Nebius por los 121 USD de créditos de GPU que pagaron parte del entrenamiento, y a Positronic por los créditos con los que pagué las pruebas en el robot real. Los vídeos del robot real se grabaron en el rig de Positronic. Gracias también a Black Forest Labs (FLUX 3 Action), al Allen Institute for AI (MolmoSpaces, MolmoBot) y a los autores de RoboLab por los modelos y entornos abiertos. Hice este trabajo con la ayuda de Claude Code.</p>
+  <p>Jorge Lamperez · 2026</p>
+</footer>
+</main>
+<div id="tip" hidden></div>
+<script src="assets/app.js"></script>
+</body>
+</html>
