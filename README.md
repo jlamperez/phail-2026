@@ -4,7 +4,10 @@ Code of the final entry of the team `jlamperez` in the
 [Physical AI Competition](https://competition.phail.ai) (PhAIL, Nebius × Positronic Robotics, 2026).
 
 - Final entry: image `jlamperez/phail@sha256:d531f4cbf272fe42666a9c334a95815334442bc7760b55491feed2e2a5642e79`
-  (`mix6`, LoRA checkpoint of 250,000 steps), platform Total 0.607.
+  (`mix6`, LoRA checkpoint of 250,000 steps), platform Total 0.607. The image is public on Docker Hub:
+  `docker pull docker.io/jlamperez/phail:flux3-ftsd-mix6-h100-250k-v1`.
+- LoRA of the final entry (EMA weights, 250,000 steps, FLUX Kommunity License):
+  <https://huggingface.co/jlamperez/phail-2026-mix6-250k>
 - Policy: [FLUX 3 Action DROID](https://huggingface.co/black-forest-labs/flux-3-action-droid) (`sd` variant, FP8 per row,
   1 flow step) with a LoRA fine-tuned on about 23,000 demonstrations.
 - Write-up (English and Spanish): <https://jlamperez.github.io/phail-2026/>. The source of the page is in `docs/`.
@@ -30,15 +33,29 @@ export B=$(pwd)/..        # the root folder that holds positronic, lerobot-flux,
 bash pipeline/build/ftsd_mix6_build.sh 250000
 ```
 
-The build needs the LoRA checkpoint (`finetune/runs/sd_mix6_h100/checkpoints/250000`), the FLUX 3 Action weights and
+The build needs the LoRA checkpoint, the FLUX 3 Action weights and
 the base image `positro/flux3-action@sha256:fe404b9a…` (pinned in `docker/Dockerfile.serve-flux3-action-sd`).
-The scripts were written for one work tree; set `B`, `VM` and the other variables that each script names.
+Download the LoRA into the folder that the script reads:
+
+```bash
+hf download jlamperez/phail-2026-mix6-250k --local-dir $B/finetune/runs/sd_mix6_h100/checkpoints/250000/pretrained_model_ema
+```
+
+The FLUX 3 Action repo on Hugging Face is gated: accept its license first. The scripts were written for one work tree; set `B`, `VM` and the other variables that each script names.
 
 ## Licence
 
 The code of this repository is under the Apache License 2.0 ([LICENSE](LICENSE)), like positronic, LeRobot and
 flux-action. The FLUX 3 Action weights are under the FLUX Kommunity License v1.0 (non-commercial) and are not in this
-repository. The datasets are not in this repository. The PhAIL data has its own licence.
+repository. The LoRA and the Docker image contain a Derivative of the FLUX Model and are distributed under that license,
+for non-commercial use only:
+
+> This FLUX Model is licensed by Black Forest Labs Inc. under the FLUX Kommunity License. Copyright Black Forest Labs
+> Inc. IN NO EVENT SHALL BLACK FOREST LABS INC. BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+> ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH USE OF THIS MODEL.
+
+I modified the FLUX Model with a LoRA fine-tune. The LoRA and the image are not official products of Black Forest Labs
+Inc., and Black Forest Labs Inc. did not endorse, approve or validate them. The datasets are not in this repository. The PhAIL data has its own licence.
 
 ## Thanks
 
