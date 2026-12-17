@@ -8,6 +8,8 @@ Code of the final entry of the team `jlamperez` in the
   `docker pull docker.io/jlamperez/phail:flux3-ftsd-mix6-h100-250k-v1`.
 - LoRA of the final entry (EMA weights, 250,000 steps, FLUX Kommunity License):
   <https://huggingface.co/jlamperez/phail-2026-mix6-250k>
+- LoRA of `mix5` 100k (not the final entry; 8 of 16 grasps in my own real-robot runs, against 3 of 14 for `mix6` 250k):
+  <https://huggingface.co/jlamperez/phail-2026-mix5-100k>
 - Policy: [FLUX 3 Action DROID](https://huggingface.co/black-forest-labs/flux-3-action-droid) (`sd` variant, FP8 per row,
   1 flow step) with a LoRA fine-tuned on about 23,000 demonstrations.
 - Write-up (English and Spanish): <https://jlamperez.github.io/phail-2026/>. The source of the page is in `docs/`.
